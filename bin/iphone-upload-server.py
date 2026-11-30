@@ -10,10 +10,12 @@ verschlüsselt.
   GET  /clipboard   Zwischenablage des Laptops -> iPhone
 """
 import http.server
+import mimetypes
 import os
 import pathlib
 import subprocess
 import urllib.parse
+import zipfile
 
 HOME = pathlib.Path.home()
 CONF_DIR = HOME / ".config" / "iphone-drop"
@@ -91,6 +93,47 @@ def zwischenablage_setzen(daten, typ):
         except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.CalledProcessError):
             continue
     return False
+
+
+SIGNATUREN = (
+    (0, b"%PDF", ".pdf"),
+    (0, b"\xff\xd8\xff", ".jpg"),
+    (0, b"\x89PNG", ".png"),
+    (0, b"GIF8", ".gif"),
+    (4, b"ftypheic", ".heic"),
+    (4, b"ftypheix", ".heic"),
+    (4, b"ftypmif1", ".heic"),
+    (4, b"ftypqt", ".mov"),
+    (4, b"ftypisom", ".mp4"),
+    (4, b"ftypmp4", ".mp4"),
+    (4, b"ftypM4A", ".m4a"),
+    (0, b"ID3", ".mp3"),
+    (0, b"{\\rtf", ".rtf"),
+)
+
+
+def endung_raten(pfad, typ):
+    """Dateiendung anhand des Inhalts bestimmen (iOS schickt oft Namen ohne Endung)."""
+    if zipfile.is_zipfile(pfad):
+        with zipfile.ZipFile(pfad) as z:
+            namen = z.namelist()
+            if "mimetype" in namen:
+                mt = z.read("mimetype").decode(errors="ignore").strip()
+                for teil, endung in (("text", ".odt"), ("spreadsheet", ".ods"), ("presentation", ".odp")):
+                    if mt.endswith(teil):
+                        return endung
+        for praefix, endung in (("word/", ".docx"), ("xl/", ".xlsx"), ("ppt/", ".pptx")):
+            if any(n.startswith(praefix) for n in namen):
+                return endung
+        return ".zip"
+    with open(pfad, "rb") as f:
+        kopf = f.read(16)
+    for pos, sig, endung in SIGNATUREN:
+        if kopf[pos:pos + len(sig)] == sig:
+            return endung
+    if typ and typ not in ("application/octet-stream", "text/plain"):
+        return mimetypes.guess_extension(typ) or ""
+    return ""
 
 
 def freier_name(name):
@@ -180,6 +223,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             subprocess.run(["notify-send", "-r", nid, "-i", ICON_DOWN, "Empfang abgebrochen", ziel.name])
             return self._antwort(400)
 
+        # Fehlende Endung ergänzen; Office-Dateien, die als .zip ankommen, korrigieren
+        suffix = pathlib.Path(name).suffix.lower()
+        if not suffix or suffix == ".zip":
+            typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            endung = endung_raten(tmp, typ)
+            if endung and endung != suffix:
+                stamm = pathlib.Path(name).stem if suffix else name
+                ziel = freier_name(stamm + endung)
         tmp.rename(ziel)
         subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", N,
                           "Vom iPhone empfangen", ziel.name, str(DIR), "cloud-download", nid])
