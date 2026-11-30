@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Empfangsdienst für den iPhone-Kurzbefehl.
+"""Empfangsdienst für die iPhone-Kurzbefehle.
 
-Lauscht nur auf der Tailscale-IP des Laptops. Der Kurzbefehl schickt die
-Datei per HTTP POST; Header X-Token (Zugangsschlüssel) und X-Filename
-(Dateiname). Der Transport ist durch den WireGuard-Tunnel von Tailscale
+Lauscht nur auf der Tailscale-IP des Laptops; jede Anfrage braucht den
+Header X-Token. Der Transport ist durch den WireGuard-Tunnel von Tailscale
 verschlüsselt.
+
+  POST /            Datei empfangen (Header X-Filename) -> BASIS/Receive
+  POST /clipboard   Zwischenablage vom iPhone -> Zwischenablage des Laptops
+  GET  /clipboard   Zwischenablage des Laptops -> iPhone
 """
 import http.server
 import os
@@ -32,9 +35,62 @@ HOST = CONF["LAPTOP_IP"]
 PORT = int(CONF.get("PORT", 8765))
 TOKEN = (CONF_DIR / "token").read_text().strip()
 DIR = pathlib.Path(CONF.get("BASIS", str(HOME / "Send"))) / "Receive"
+# --- ab hier gemeinsamer Code ---
+MAX_CLIP = 50 * 1024 * 1024  # 50 MB
 N = str(HOME / ".local/bin/notify-open.sh")
-ICON = subprocess.run([str(HOME / ".local/bin/papirus-icon.sh"), "cloud-download"],
-                      capture_output=True, text=True).stdout.strip()
+
+
+def icon(name):
+    return subprocess.run([str(HOME / ".local/bin/papirus-icon.sh"), name],
+                          capture_output=True, text=True).stdout.strip() or name
+
+
+ICON_DOWN = icon("cloud-download")
+ICON_CLIP = icon("edit-paste")
+
+
+def melden(titel, text, ersetze=""):
+    """Einfache Benachrichtigung; gibt die ID zurück."""
+    args = ["notify-send", "-p", "-i", ICON_CLIP, titel, text]
+    if ersetze:
+        args[1:1] = ["-r", ersetze]
+    return subprocess.run(args, capture_output=True, text=True).stdout.strip()
+
+
+def vorschau(daten, typ):
+    if typ.startswith("image/"):
+        return "Bild"
+    text = daten.decode("utf-8", errors="replace").strip().replace("\n", " ⏎ ")
+    return text[:80] + ("…" if len(text) > 80 else "") or "(leer)"
+
+
+def zwischenablage_lesen():
+    befehle = (
+        ["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"],
+        ["wl-paste", "--no-newline"],
+        ["xclip", "-o", "-selection", "clipboard"],
+    )
+    for cmd in befehle:
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=3)
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0 and r.stdout:
+            return r.stdout
+    return b""
+
+
+def zwischenablage_setzen(daten, typ):
+    wl = ["wl-copy"] + (["--type", typ] if typ.startswith("image/") else [])
+    xc = ["xclip", "-selection", "clipboard", "-i"] + (["-t", typ] if typ.startswith("image/") else [])
+    for cmd in (wl, xc):
+        try:
+            subprocess.run(cmd, input=daten, timeout=5, check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            continue
+    return False
 
 
 def freier_name(name):
@@ -48,11 +104,57 @@ def freier_name(name):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    def do_POST(self):
+    def _antwort(self, code, body=b"", typ="text/plain; charset=utf-8"):
+        self.send_response(code)
+        self.send_header("Content-Type", typ)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def _token_ok(self):
         if self.headers.get("X-Token") != TOKEN:
-            self.send_response(403)
-            self.end_headers()
+            self.close_connection = True
+            self._antwort(403)
+            return False
+        return True
+
+    def _pfad(self):
+        return urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
+
+    # --- Zwischenablage -----------------------------------------------------
+    def do_GET(self):
+        if not self._token_ok():
             return
+        if self._pfad() != "/clipboard":
+            return self._antwort(404)
+        daten = zwischenablage_lesen()
+        if daten:
+            melden("Zwischenablage ans iPhone", vorschau(daten, "text/plain"))
+        else:
+            melden("Zwischenablage ist leer", "Nichts ans iPhone übertragen")
+        self._antwort(200, daten)
+
+    def _clipboard_empfangen(self):
+        laenge = int(self.headers.get("Content-Length", 0))
+        if laenge > MAX_CLIP:
+            self.close_connection = True
+            return self._antwort(413)
+        daten = self.rfile.read(laenge)
+        typ = (self.headers.get("Content-Type") or "text/plain").split(";")[0].strip().lower()
+        if zwischenablage_setzen(daten, typ):
+            melden("Zwischenablage vom iPhone", vorschau(daten, typ))
+            self._antwort(200, b"ok")
+        else:
+            melden("Zwischenablage fehlgeschlagen", "wl-copy bzw. xclip nicht verfügbar")
+            self._antwort(500)
+
+    # --- Dateien ------------------------------------------------------------
+    def do_POST(self):
+        if not self._token_ok():
+            return
+        if self._pfad() == "/clipboard":
+            return self._clipboard_empfangen()
 
         name = os.path.basename(urllib.parse.unquote(self.headers.get("X-Filename") or "")) or "Datei"
         if name.startswith("."):
@@ -60,7 +162,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         DIR.mkdir(parents=True, exist_ok=True)
         ziel = freier_name(name)
 
-        nid = subprocess.run(["notify-send", "-p", "-i", ICON, "Wird vom iPhone empfangen …", ziel.name],
+        nid = subprocess.run(["notify-send", "-p", "-i", ICON_DOWN, "Wird vom iPhone empfangen …", ziel.name],
                              capture_output=True, text=True).stdout.strip()
 
         rest = int(self.headers.get("Content-Length", 0))
@@ -75,17 +177,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         if rest:
             tmp.unlink(missing_ok=True)
-            subprocess.run(["notify-send", "-r", nid, "-i", ICON, "Empfang abgebrochen", ziel.name])
-            self.send_response(400)
-            self.end_headers()
-            return
+            subprocess.run(["notify-send", "-r", nid, "-i", ICON_DOWN, "Empfang abgebrochen", ziel.name])
+            return self._antwort(400)
 
         tmp.rename(ziel)
         subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", N,
                           "Vom iPhone empfangen", ziel.name, str(DIR), "cloud-download", nid])
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(b"ok")
+        self._antwort(200, b"ok")
 
     def log_message(self, *args):
         pass

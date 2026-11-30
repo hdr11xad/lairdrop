@@ -28,7 +28,14 @@ unterwegs), Ende-zu-Ende verschlüsselt und mit Benachrichtigungen in GNOME.
 - Funktioniert auch, wenn die Tailscale-App nicht geöffnet ist – nur das VPN muss an sein.
 - Taildrop über die Tailscale-App im Teilen-Menü funktioniert zusätzlich.
 
-Icons: `cloud-upload` / `cloud-download` aus Papirus-Dark (Fallback: Systemthema).
+**Zwischenablage**
+- iPhone → Laptop: Kurzbefehl „Zwischenablage an Laptop“ – der Text liegt sofort
+  in der Zwischenablage des Laptops (Strg+V).
+- Laptop → iPhone: Kurzbefehl „Zwischenablage vom Laptop“ holt den aktuellen Inhalt
+  und setzt ihn als Zwischenablage auf dem iPhone.
+- Tipp: beide per *Auf Rückseite tippen* auslösen (siehe unten).
+
+Icons: `cloud-upload` / `cloud-download` / `edit-paste` aus Papirus-Dark (Fallback: Systemthema).
 
 ## Aufbau
 
@@ -46,6 +53,7 @@ Icons: `cloud-upload` / `cloud-download` aus Papirus-Dark (Fallback: Systemthema
 
 - Fedora mit GNOME (andere Distributionen mit systemd und Nautilus sollten auch gehen)
 - Tailscale auf Laptop und iPhone, beide im selben Tailnet
+- `wl-clipboard` (Zwischenablage; `xclip` als Fallback)
 - optional: `papirus-icon-theme` (für die Icons), `nautilus-python` (für den Menüeintrag)
 
 ## Installation
@@ -88,6 +96,24 @@ Den Token aufs iPhone bekommen:
 `cp ~/.config/iphone-drop/token ~/Send/iPhone/token.txt` – danach in der Dateien-App
 kopieren und die Datei auf beiden Geräten löschen.
 
+### Kurzbefehle für die Zwischenablage
+
+**„Zwischenablage an Laptop“**
+1. Aktion **Zwischenablage abrufen**
+2. Aktion **Inhalte von URL abrufen**: URL `http://<LAPTOP_IP>:8765/clipboard`,
+   Methode **POST**, Header `X-Token`, Anforderungstext **Datei** → *Zwischenablage*
+
+**„Zwischenablage vom Laptop“**
+1. Aktion **Inhalte von URL abrufen**: URL `http://<LAPTOP_IP>:8765/clipboard`,
+   Methode **GET**, Header `X-Token`
+2. Aktion **In Zwischenablage kopieren** → *Inhalte von URL*
+
+Auslösen per Rückseite: Einstellungen → Bedienungshilfen → Tippen →
+*Auf Rückseite tippen* → z. B. Doppeltippen / Dreifachtippen → Kurzbefehl wählen.
+
+Für große Inhalte: Einstellungen → Apps → Kurzbefehle → Erweitert →
+**Teilen großer Datenmengen erlauben**, sonst fragt iOS jedes Mal nach.
+
 **Tailscale-App → Einstellungen → VPN On Demand:** einschalten, *Wi-Fi* und
 *Cellular* auf **Always**. Dann ist das VPN immer verbunden.
 
@@ -108,6 +134,7 @@ tailscale status
 | Kein Eintrag im Rechtsklick-Menü | `sudo dnf install nautilus-python`, dann `nautilus -q` |
 | Icons fehlen | Papirus installieren oder in `~/.local/share/icons` ablegen |
 | `tailscale file cp` braucht sudo | `sudo tailscale set --operator=$USER` |
+| Zwischenablage kommt nicht an / ist leer | `sudo dnf install wl-clipboard xclip`, dann `systemctl --user restart iphone-upload` |
 
 ## Sicherheit
 

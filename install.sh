@@ -86,6 +86,10 @@ if ! rpm -q nautilus-python >/dev/null 2>&1; then
 fi
 nautilus -q 2>/dev/null || true
 
+if ! command -v wl-copy >/dev/null && ! command -v xclip >/dev/null; then
+  warn "Für die Zwischenablage fehlt wl-clipboard:  sudo dnf install wl-clipboard xclip"
+fi
+
 # --- Fertig -----------------------------------------------------------------
 echo
 info "Fertig."
