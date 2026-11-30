@@ -85,7 +85,9 @@ bei Laptop und iPhone **Disable key expiry**.
    - URL: `http://<LAPTOP_IP>:8765/` (Wert aus der Ausgabe von `install.sh`)
    - Methode: **POST**
    - Header `X-Token` = Inhalt von `~/.config/iphone-drop/token`
-   - Header `X-Filename` = Variable *Kurzbefehl-Eingabe* → Eigenschaft **Name**
+   - Header `X-Filename` = *Kurzbefehl-Eingabe* → **Name**, dann `.`, dann
+     *Kurzbefehl-Eingabe* → **Dateierweiterung** (also `Name.Dateierweiterung`).
+     Fehlt die Endung, ergänzt der Empfangsdienst sie anhand des Inhalts.
    - Anforderungstext: **Datei** → *Kurzbefehl-Eingabe*
 4. Im Teilen-Menü: ganz unten *Aktionen bearbeiten* → Kurzbefehl zu den Favoriten.
 
@@ -100,13 +102,16 @@ kopieren und die Datei auf beiden Geräten löschen.
 
 **„Zwischenablage an Laptop“**
 1. Aktion **Zwischenablage abrufen**
-2. Aktion **Inhalte von URL abrufen**: URL `http://<LAPTOP_IP>:8765/clipboard`,
-   Methode **POST**, Header `X-Token`, Anforderungstext **Datei** → *Zwischenablage*
+2. Aktion **Text** mit der Variable *Zwischenablage* – wandelt formatierten Text
+   in reinen Text um (sonst kommt RTF-Code an)
+3. Aktion **Inhalte von URL abrufen**: URL `http://<LAPTOP_IP>:8765/clipboard`,
+   Methode **POST**, Header `X-Token`, Anforderungstext **Datei** → *Text*
 
 **„Zwischenablage vom Laptop“**
 1. Aktion **Inhalte von URL abrufen**: URL `http://<LAPTOP_IP>:8765/clipboard`,
    Methode **GET**, Header `X-Token`
 2. Aktion **In Zwischenablage kopieren** → *Inhalte von URL*
+   (bei GET bleibt der Anforderungstext leer)
 
 Auslösen per Rückseite: Einstellungen → Bedienungshilfen → Tippen →
 *Auf Rückseite tippen* → z. B. Doppeltippen / Dreifachtippen → Kurzbefehl wählen.
