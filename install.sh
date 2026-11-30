@@ -43,15 +43,10 @@ fi
 # shellcheck source=/dev/null
 source "$CONF"
 
-# Token: vorhandenen übernehmen, sonst neu erzeugen
+# Token: wird auf jedem Rechner neu und zufällig erzeugt, niemals aus dem Repo
 if [ ! -f "$CONF_DIR/token" ]; then
-  if [ -f "$HOME/.config/iphone-upload/token" ]; then
-    cp "$HOME/.config/iphone-upload/token" "$CONF_DIR/token"
-    info "Bestehenden Token aus ~/.config/iphone-upload übernommen."
-  else
-    openssl rand -hex 16 > "$CONF_DIR/token"
-    info "Neuen Token erzeugt."
-  fi
+  openssl rand -hex 16 > "$CONF_DIR/token"
+  info "Neuen Token erzeugt: $CONF_DIR/token"
 fi
 chmod 600 "$CONF_DIR/token"
 
