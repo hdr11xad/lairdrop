@@ -22,7 +22,7 @@ unterwegs), Ende-zu-Ende verschlüsselt und mit Benachrichtigungen in GNOME.
 - Auf dem iPhone landen die Dateien in der Dateien-App unter *Tailscale*.
 
 **iPhone → Laptop**
-- Teilen → Kurzbefehl **„An fedora senden“** (siehe unten).
+- Teilen → Kurzbefehl **„An Laptop senden“** (siehe unten).
 - Benachrichtigung „Wird vom iPhone empfangen …“ wechselt zu „Vom iPhone empfangen“;
   ein Klick öffnet `Receive`.
 - Funktioniert auch, wenn die Tailscale-App nicht geöffnet ist – nur das VPN muss an sein.
@@ -76,51 +76,331 @@ Konfiguration und Token bleiben dabei erhalten.
 Empfohlen in der Tailscale-Verwaltung (login.tailscale.com → Machines):
 bei Laptop und iPhone **Disable key expiry**.
 
-## iPhone: Kurzbefehl einrichten
+## iPhone-Kurzbefehle erstellen
 
-1. Kurzbefehle-App → neuer Kurzbefehl, z. B. „An fedora senden“.
-2. Erste Zeile: **Eingabe von Share-Sheet erhalten**;
-   „Wenn es keine Eingabe gibt“ → *Anfordern* → *Dateien*.
-3. Aktion **Inhalte von URL abrufen**:
-   - URL: `http://<LAPTOP_IP>:8765/` (Wert aus der Ausgabe von `install.sh`)
-   - Methode: **POST**
-   - Header `X-Token` = Inhalt von `~/.config/iphone-drop/token`
-   - Header `X-Filename` = *Kurzbefehl-Eingabe* → **Name**, dann `.`, dann
-     *Kurzbefehl-Eingabe* → **Dateierweiterung** (also `Name.Dateierweiterung`).
-     Fehlt die Endung, ergänzt der Empfangsdienst sie anhand des Inhalts.
-   - Anforderungstext: **Datei** → *Kurzbefehl-Eingabe*
-4. Im Teilen-Menü: ganz unten *Aktionen bearbeiten* → Kurzbefehl zu den Favoriten.
+Es gibt drei Kurzbefehle. Alle sprechen den Empfangsdienst des Laptops über
+Tailscale an und brauchen dieselben zwei Werte:
 
-Mehrere Dateien auf einmal: „Wiederholen mit jedem Objekt in Kurzbefehl-Eingabe“
-um die URL-Aktion legen und *Kurzbefehl-Eingabe* durch *Wiederholungsobjekt* ersetzen.
+- **Laptop-IP:** `tailscale ip -4` auf dem Laptop (wird auch von `install.sh` angezeigt)
+- **Token:** Inhalt von `~/.config/iphone-drop/token`
 
 Den Token aufs iPhone bekommen:
-`cp ~/.config/iphone-drop/token ~/Send/iPhone/token.txt` – danach in der Dateien-App
-kopieren und die Datei auf beiden Geräten löschen.
+`cp ~/.config/iphone-drop/token ~/Send/iPhone/token.txt` – auf dem iPhone in der
+Dateien-App öffnen, kopieren und die Datei danach auf beiden Geräten löschen.
 
-### Kurzbefehle für die Zwischenablage
+### 1. „An Laptop senden“ (Dateien, Fotos, Dokumente)
 
-**„Zwischenablage an Laptop“**
-1. Aktion **Zwischenablage abrufen**
-2. Aktion **Text** mit der Variable *Zwischenablage* – wandelt formatierten Text
-   in reinen Text um (sonst kommt RTF-Code an)
-3. Aktion **Inhalte von URL abrufen**: URL `http://<LAPTOP_IP>:8765/clipboard`,
-   Methode **POST**, Header `X-Token`, Anforderungstext **Datei** → *Text*
+1. Kurzbefehle-App → **+** → Namen vergeben, z. B. „An Laptop senden“.
+2. Unten auf **(i)** → **Im Share-Sheet anzeigen** einschalten.
+3. Die erste Zeile lautet dann „*Apps und … von Share-Sheet erhalten*“.
+   Bei „Wenn es keine Eingabe gibt“ → **Anfordern** → **Dateien**.
+4. Aktion **Inhalte von URL abrufen** hinzufügen und aufklappen:
+   - URL: `http://LAPTOP-IP:8765/`
+   - Methode: **POST**
+   - Header hinzufügen („neue Überschrift hinzufügen“):
+     - `X-Token` → Token einfügen
+     - `X-Filename` → Variable *Kurzbefehl-Eingabe* → antippen → **Name**,
+       dahinter einen Punkt `.`, dann noch einmal *Kurzbefehl-Eingabe* →
+       **Dateierweiterung** (ergibt `Name.Dateierweiterung`)
+   - Anforderungstext (Haupttext): **Datei** → *Kurzbefehl-Eingabe*
+5. Im Teilen-Menü ganz nach unten → **Aktionen bearbeiten** → Kurzbefehl mit **+**
+   zu den Favoriten hinzufügen und nach oben ziehen.
 
-**„Zwischenablage vom Laptop“**
-1. Aktion **Inhalte von URL abrufen**: URL `http://<LAPTOP_IP>:8765/clipboard`,
-   Methode **GET**, Header `X-Token`
-2. Aktion **In Zwischenablage kopieren** → *Inhalte von URL*
-   (bei GET bleibt der Anforderungstext leer)
+Mehrere Dateien auf einmal: Aktion **Wiederholen mit jedem Objekt in
+Kurzbefehl-Eingabe** einfügen, „Inhalte von URL abrufen“ hineinziehen und dort
+überall *Kurzbefehl-Eingabe* durch *Wiederholungsobjekt* ersetzen.
 
-Auslösen per Rückseite: Einstellungen → Bedienungshilfen → Tippen →
-*Auf Rückseite tippen* → z. B. Doppeltippen / Dreifachtippen → Kurzbefehl wählen.
+### 2. „Zwischenablage an Laptop“
 
-Für große Inhalte: Einstellungen → Apps → Kurzbefehle → Erweitert →
-**Teilen großer Datenmengen erlauben**, sonst fragt iOS jedes Mal nach.
+1. Neuer Kurzbefehl, Name z. B. „Zwischenablage an Laptop“.
+2. Aktion **Zwischenablage abrufen**.
+3. Aktion **Text** → ins Feld die Variable *Zwischenablage* einsetzen.
+   Das wandelt formatierten Text in reinen Text um – sonst kommt RTF-Code an.
+4. Aktion **Inhalte von URL abrufen**:
+   - URL: `http://LAPTOP-IP:8765/clipboard`
+   - Methode: **POST**
+   - Header `X-Token` → Token
+   - Anforderungstext: **Datei** → *Text*
 
-**Tailscale-App → Einstellungen → VPN On Demand:** einschalten, *Wi-Fi* und
-*Cellular* auf **Always**. Dann ist das VPN immer verbunden.
+### 3. „Zwischenablage vom Laptop“
+
+1. Neuer Kurzbefehl, Name z. B. „Zwischenablage vom Laptop“.
+2. Aktion **Inhalte von URL abrufen**:
+   - URL: `http://LAPTOP-IP:8765/clipboard`
+   - Methode: **GET** (kein Anforderungstext nötig)
+   - Header `X-Token` → Token
+3. Aktion **In Zwischenablage kopieren** → *Inhalte von URL*.
+
+Tipp: Am schnellsten geht es, den ersten Kurzbefehl zu **duplizieren** – dann
+sind Token und IP schon eingetragen.
+
+### Einstellungen auf dem iPhone
+
+- **Schnell auslösen:** Einstellungen → Bedienungshilfen → Tippen →
+  **Auf Rückseite tippen** → z. B. Doppeltippen = „Zwischenablage vom Laptop“,
+  Dreimal tippen = „Zwischenablage an Laptop“. Alternativ Aktionstaste,
+  Kontrollzentrum (**+** → Steuerelement hinzufügen → Kurzbefehl) oder Widget.
+- **Keine Nachfrage bei großen Dateien:** Einstellungen → Apps → Kurzbefehle →
+  Erweitert → **Teilen großer Datenmengen erlauben**. Bei der ersten Ausführung
+  **Immer erlauben** wählen.
+- **VPN immer verbunden:** Tailscale-App → Einstellungen → **VPN On Demand**
+  einschalten, *Wi-Fi* und *Cellular* auf **Always**.
+
+### Kurzbefehle teilen – Vorsicht
+
+Ein geteilter Kurzbefehl (iCloud-Link oder Datei) enthält **alle eingetragenen
+Werte, auch den Token**. Nur bereinigte Kopien teilen: Kurzbefehl duplizieren,
+Token und IP durch Platzhalter ersetzen und unter **(i) → Beim Import
+einrichten** Importfragen für URL und Token anlegen. Wurde ein Kurzbefehl mit
+echtem Token geteilt: Freigabe beenden und einen neuen Token erzeugen
+(`openssl rand -hex 16 > ~/.config/iphone-drop/token`, danach
+`systemctl --user restart iphone-upload` und den Token in den eigenen
+Kurzbefehlen ersetzen).
+
+## Windows
+
+Unter Windows ist ein Teil schon eingebaut, der Rest lässt sich mit einem
+kleinen Python-Skript nachbauen. Die iPhone-Kurzbefehle sind dieselben – nur
+mit der Tailscale-IP des Windows-PCs.
+
+> Der Windows-Teil ist nicht auf echter Windows-Hardware getestet; die
+> Programmlogik wurde unter Linux mit einer nachgebildeten PowerShell geprüft.
+
+### 1. Tailscale installieren
+
+Tailscale für Windows von tailscale.com installieren und mit demselben Konto
+anmelden wie iPhone und Laptop. In der Verwaltung (login.tailscale.com →
+Settings → General) muss **Send Files** eingeschaltet sein.
+
+### 2. Dateien senden und empfangen (Taildrop, eingebaut)
+
+- **PC → iPhone:** Rechtsklick auf Dateien → **Send with Tailscale…** → iPhone wählen.
+- **iPhone → PC per Tailscale-App:** Dateien landen in der Regel im Ordner
+  *Downloads*.
+
+Optional ein Eintrag unter **Senden an**, der ohne Auswahl direkt ans iPhone
+schickt: `Win+R` → `shell:sendto` → neue Datei `An iPhone senden.cmd`
+(`IPHONE-NAME` = Name aus `tailscale status`):
+
+```bat
+@echo off
+for %%F in (%*) do "%ProgramFiles%\Tailscale\tailscale.exe" file cp "%%~F" IPHONE-NAME:
+```
+
+### 3. Empfangsdienst für die Kurzbefehle (Dateien + Zwischenablage)
+
+1. **Python** von python.org installieren (Häkchen bei „Add python.exe to PATH“).
+   Für Benachrichtigungen mit Klick auf den Ordner zusätzlich:
+   ```powershell
+   pip install win11toast
+   ```
+2. **Token erzeugen** (PowerShell):
+   ```powershell
+   mkdir "$env:APPDATA\lairdrop" -Force
+   python -c "import secrets; print(secrets.token_hex(16))" | Set-Content -Encoding ascii "$env:APPDATA\lairdrop\token.txt"
+   Get-Content "$env:APPDATA\lairdrop\token.txt"
+   ```
+3. **Skript anlegen**, z. B. als `%APPDATA%\lairdrop\lairdrop-win.py`, und oben
+   `HOST` auf die Tailscale-IP des PCs setzen (`tailscale ip -4`):
+
+<details>
+<summary><code>lairdrop-win.py</code> anzeigen</summary>
+
+```python
+"""lairdrop – Empfangsdienst für Windows.
+
+Nimmt Dateien und Zwischenablage von den iPhone-Kurzbefehlen an.
+Lauscht nur auf der Tailscale-IP; jede Anfrage braucht den Header X-Token.
+"""
+import http.server
+import mimetypes
+import os
+import pathlib
+import subprocess
+import threading
+import urllib.parse
+import zipfile
+
+# --- Anpassen ---------------------------------------------------------------
+HOST = "100.64.0.1"          # Tailscale-IP dieses PCs:  tailscale ip -4
+PORT = 8765
+# ----------------------------------------------------------------------------
+
+CONF = pathlib.Path(os.environ.get("APPDATA", pathlib.Path.home())) / "lairdrop"
+TOKEN = (CONF / "token.txt").read_text().strip()
+DIR = pathlib.Path.home() / "Downloads" / "lairdrop"
+MAX_CLIP = 50 * 1024 * 1024
+NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+PS = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
+
+try:
+    from win11toast import toast  # pip install win11toast
+except ImportError:
+    toast = None
+
+
+def melden(titel, text, ordner=None):
+    """Windows-Benachrichtigung; ein Klick öffnet den Ordner."""
+    if toast is None:
+        return
+    kw = {"on_click": ordner.as_uri()} if ordner else {}
+    threading.Thread(target=toast, args=(titel, text), kwargs=kw, daemon=True).start()
+
+
+def vorschau(daten):
+    text = daten.decode("utf-8", errors="replace").strip().replace("\n", " ⏎ ")
+    return text[:80] + ("…" if len(text) > 80 else "") or "(leer)"
+
+
+def zwischenablage_lesen():
+    befehl = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw"
+    r = subprocess.run(PS + [befehl], capture_output=True, creationflags=NOWIN)
+    return r.stdout.rstrip(b"\r\n") if r.returncode == 0 else b""
+
+
+def zwischenablage_setzen(daten):
+    befehl = "[Console]::InputEncoding=[Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())"
+    r = subprocess.run(PS + [befehl], input=daten, capture_output=True, creationflags=NOWIN)
+    return r.returncode == 0
+
+
+SIGNATUREN = (
+    (0, b"%PDF", ".pdf"), (0, b"\xff\xd8\xff", ".jpg"), (0, b"\x89PNG", ".png"),
+    (0, b"GIF8", ".gif"), (4, b"ftypheic", ".heic"), (4, b"ftypheix", ".heic"),
+    (4, b"ftypmif1", ".heic"), (4, b"ftypqt", ".mov"), (4, b"ftypisom", ".mp4"),
+    (4, b"ftypmp4", ".mp4"), (4, b"ftypM4A", ".m4a"), (0, b"ID3", ".mp3"),
+    (0, b"{\\rtf", ".rtf"),
+)
+
+
+def endung_raten(pfad, typ):
+    if zipfile.is_zipfile(pfad):
+        with zipfile.ZipFile(pfad) as z:
+            namen = z.namelist()
+        for praefix, endung in (("word/", ".docx"), ("xl/", ".xlsx"), ("ppt/", ".pptx")):
+            if any(n.startswith(praefix) for n in namen):
+                return endung
+        return ".zip"
+    with open(pfad, "rb") as f:
+        kopf = f.read(16)
+    for pos, sig, endung in SIGNATUREN:
+        if kopf[pos:pos + len(sig)] == sig:
+            return endung
+    if typ and typ not in ("application/octet-stream", "text/plain"):
+        return mimetypes.guess_extension(typ) or ""
+    return ""
+
+
+def freier_name(name):
+    ziel = DIR / name
+    stamm, endung = pathlib.Path(name).stem, pathlib.Path(name).suffix
+    i = 1
+    while ziel.exists():
+        ziel = DIR / f"{stamm} ({i}){endung}"
+        i += 1
+    return ziel
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def _antwort(self, code, body=b""):
+        self.send_response(code)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def _token_ok(self):
+        if self.headers.get("X-Token") != TOKEN:
+            self.close_connection = True
+            self._antwort(403)
+            return False
+        return True
+
+    def _pfad(self):
+        return urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
+
+    def do_GET(self):
+        if not self._token_ok():
+            return
+        if self._pfad() != "/clipboard":
+            return self._antwort(404)
+        daten = zwischenablage_lesen()
+        melden("Zwischenablage ans iPhone", vorschau(daten) if daten else "(leer)")
+        self._antwort(200, daten)
+
+    def do_POST(self):
+        if not self._token_ok():
+            return
+        laenge = int(self.headers.get("Content-Length", 0))
+
+        if self._pfad() == "/clipboard":
+            if laenge > MAX_CLIP:
+                self.close_connection = True
+                return self._antwort(413)
+            daten = self.rfile.read(laenge)
+            if zwischenablage_setzen(daten):
+                melden("Zwischenablage vom iPhone", vorschau(daten))
+                return self._antwort(200, b"ok")
+            return self._antwort(500)
+
+        name = os.path.basename(urllib.parse.unquote(self.headers.get("X-Filename") or "")) or "Datei"
+        name = "".join("_" if c in '<>:"/\\|?*' else c for c in name)  # unter Windows verboten
+        if name.startswith("."):
+            name = "Datei" + name
+        DIR.mkdir(parents=True, exist_ok=True)
+        ziel = freier_name(name)
+
+        rest = laenge
+        tmp = DIR / f".{ziel.name}.part"
+        with open(tmp, "wb") as f:
+            while rest > 0:
+                chunk = self.rfile.read(min(1 << 20, rest))
+                if not chunk:
+                    break
+                f.write(chunk)
+                rest -= len(chunk)
+        if rest:
+            tmp.unlink(missing_ok=True)
+            return self._antwort(400)
+
+        suffix = pathlib.Path(name).suffix.lower()
+        if not suffix or suffix == ".zip":
+            typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            endung = endung_raten(tmp, typ)
+            if endung and endung != suffix:
+                stamm = pathlib.Path(name).stem if suffix else name
+                ziel = freier_name(stamm + endung)
+        tmp.rename(ziel)
+        melden("Vom iPhone empfangen", ziel.name, DIR)
+        self._antwort(200, b"ok")
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    http.server.ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+```
+
+</details>
+
+4. **Firewall öffnen** – nur für Tailscale-Adressen (PowerShell als Administrator):
+   ```powershell
+   New-NetFirewallRule -DisplayName "lairdrop" -Direction Inbound -Protocol TCP `
+     -LocalPort 8765 -RemoteAddress 100.64.0.0/10 -Action Allow
+   ```
+5. **Testen:** `python "$env:APPDATA\lairdrop\lairdrop-win.py"` starten und vom
+   iPhone eine Datei schicken. Sie landet in *Downloads\lairdrop*.
+6. **Autostart:** `Win+R` → `shell:startup` → Verknüpfung mit dem Ziel
+   ```
+   pythonw.exe "%APPDATA%\lairdrop\lairdrop-win.py"
+   ```
+   anlegen (`pythonw` läuft ohne Konsolenfenster).
+
+Unterschiede zur Linux-Version: Die Zwischenablage überträgt nur Text, es gibt
+keinen überwachten Sendeordner (dafür *Send with Tailscale* bzw. *Senden an*)
+und keine „Wird empfangen …“-Meldung.
 
 ## Fehlersuche
 
