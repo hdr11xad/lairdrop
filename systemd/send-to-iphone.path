@@ -1,0 +1,8 @@
+[Unit]
+Description=iphone-drop: Ordner @BASIS@/iPhone überwachen
+
+[Path]
+DirectoryNotEmpty=@BASIS@/iPhone
+
+[Install]
+WantedBy=default.target

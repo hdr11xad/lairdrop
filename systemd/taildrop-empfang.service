@@ -1,0 +1,10 @@
+[Unit]
+Description=iphone-drop: Taildrop-Empfang nach ~/Send/Receive
+
+[Service]
+ExecStart=%h/.local/bin/receive-from-iphone.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

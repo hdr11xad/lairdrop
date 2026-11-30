@@ -1,0 +1,5 @@
+token
+*.token
+config
+!config.example
+__pycache__/

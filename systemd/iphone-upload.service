@@ -1,0 +1,10 @@
+[Unit]
+Description=iphone-drop: Empfang vom iPhone-Kurzbefehl über Tailscale
+
+[Service]
+ExecStart=%h/.local/bin/iphone-upload-server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

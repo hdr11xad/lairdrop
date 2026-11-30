@@ -1,0 +1,6 @@
+[Unit]
+Description=iphone-drop: Dateien aus ~/Send/iPhone ans iPhone schicken
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/send-to-iphone.sh
