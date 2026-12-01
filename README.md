@@ -28,7 +28,8 @@ unterwegs), Ende-zu-Ende verschlüsselt und mit Benachrichtigungen in GNOME.
 **iPhone → Laptop**
 - Teilen → Kurzbefehl **„An Laptop senden“** (siehe unten).
 - Benachrichtigung „Wird vom iPhone empfangen …“ wechselt zu „Vom iPhone empfangen“;
-  ein Klick öffnet `Receive`.
+  ein Klick darauf öffnet die **Datei**, dazu gibt es die Knöpfe **„Öffnen“** und
+  **„Im Ordner zeigen“** (öffnet `Receive` mit markierter Datei).
 - Funktioniert auch, wenn die Tailscale-App nicht geöffnet ist – nur das VPN muss an sein.
 - Taildrop über die Tailscale-App im Teilen-Menü funktioniert zusätzlich.
 
