@@ -51,7 +51,7 @@ fi
 chmod 600 "$CONF_DIR/token"
 
 # --- Ordner -----------------------------------------------------------------
-mkdir -p "$BASIS/iPhone" "$BASIS/Receive" "$BASIS/Sent" "$HOME/.cache/taildrop-eingang"
+mkdir -p "$BASIS/iPhone" "$BASIS/Receive" "$BASIS/Sent" "$BASIS/Abholen" "$HOME/.cache/taildrop-eingang"
 
 # --- Skripte ----------------------------------------------------------------
 info "Installiere Skripte nach $BIN …"

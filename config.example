@@ -18,5 +18,10 @@ PORT=8765
 # doppeltes Datenvolumen. Leer lassen = nur Tailscale (wie bisher).
 HOTSPOT=""
 
+# Nur mit HOTSPOT: Dateien ab dieser Größe (MB) gehen am Hotspot nicht per
+# Taildrop (Relay) raus, sondern warten in BASIS/Abholen, bis das iPhone sie
+# mit dem Kurzbefehl „Vom Laptop holen“ direkt abholt. Kleinere wie bisher.
+ABHOLEN_AB_MB=20
+
 # Basisordner mit den Unterordnern iPhone/, Receive/ und Sent/
 BASIS="$HOME/Send"

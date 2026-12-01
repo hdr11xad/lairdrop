@@ -8,6 +8,7 @@ unterwegs), Ende-zu-Ende verschlüsselt und mit Benachrichtigungen in GNOME.
 ~/Send/
 ├── iPhone/    ← Datei hier ablegen = wird ans iPhone geschickt
 ├── Receive/   ← hier landet alles vom iPhone
+├── Abholen/   ← nur am iPhone-Hotspot: große Dateien, die das iPhone direkt abholt
 └── Sent/      ← hierhin wird Verschicktes verschoben
 ```
 
@@ -20,6 +21,9 @@ unterwegs), Ende-zu-Ende verschlüsselt und mit Benachrichtigungen in GNOME.
   ein Klick öffnet `Sent`.
 - Ist das iPhone nicht erreichbar, wird jede Minute erneut versucht.
 - Auf dem iPhone landen die Dateien in der Dateien-App unter *Tailscale*.
+- Am eigenen iPhone-Hotspot (optional): große Dateien warten in `Abholen`, und
+  der Kurzbefehl **„Vom Laptop holen“** holt sie direkt ab – Fotos/Videos in
+  die Fotos-App, der Rest in die Dateien-App (siehe *Direkt im iPhone-Hotspot*).
 
 **iPhone → Laptop**
 - Teilen → Kurzbefehl **„An Laptop senden“** (siehe unten).
@@ -90,6 +94,7 @@ und in den Kurzbefehlen auf dem iPhone. Im Code muss nichts geändert werden.
 | Ordner für Senden/Empfangen | Standard `~/Send` | Config `BASIS`, danach `./install.sh` |
 | Hotspot-Verbindung (optional) | `nmcli -t -f NAME connection show --active` am Hotspot | Config `HOTSPOT` |
 | Hostname für den Hotspot (optional) | `hostname -s` | Kurzbefehl: `http://HOSTNAME.local:8765/` |
+| Ab welcher Größe am Hotspot abgeholt wird (optional) | Standard `20` (MB) | Config `ABHOLEN_AB_MB` |
 
 Die Config liegt in `~/.config/iphone-drop/config` (Vorlage:
 `config.example`). Nach jeder Änderung:
@@ -104,7 +109,8 @@ sich die Tailscale-IP (z. B. nach Neuanmeldung des Laptops im Tailnet),
 
 ## iPhone-Kurzbefehle erstellen
 
-Es gibt drei Kurzbefehle. Alle sprechen den Empfangsdienst des Laptops über
+Es gibt drei Kurzbefehle (für den iPhone-Hotspot optional einen vierten,
+siehe *Direkt im iPhone-Hotspot*). Alle sprechen den Empfangsdienst des Laptops über
 Tailscale an und brauchen dieselben zwei Werte:
 
 - **Laptop-IP:** `tailscale ip -4` auf dem Laptop (wird auch von `install.sh` angezeigt)
@@ -236,6 +242,59 @@ Tailscale.
 
 Die Zwischenablage-Kurzbefehle muss man nicht umbauen – bei ein paar Bytes
 fällt der Umweg nicht ins Gewicht.
+
+**Laptop → iPhone am Hotspot: Kurzbefehl „Vom Laptop holen“**
+
+Taildrop (`tailscale file cp`) nimmt am Hotspot ebenfalls den Relay-Umweg, und
+ein iPhone kann Dateien nur dann direkt annehmen, wenn ein Kurzbefehl sie
+abholt. Deshalb: Hängt der Laptop am Hotspot, gehen kleine Dateien weiter
+automatisch per Taildrop raus; Dateien ab `ABHOLEN_AB_MB` (Standard 20 MB)
+wandern nach `~/Send/Abholen`, und eine Meldung „Wartet aufs Abholen“
+erscheint. Ein Tipp auf dem iPhone holt sie direkt ab.
+
+```
+Inhalte von URL abrufen   http://LAPTOP-IP:8765/netz   (GET, Header X-Token)
+Wenn  Inhalte von URL  ist  hotspot
+    Text: http://HOSTNAME.local:8765/
+Sonst
+    Text: http://LAPTOP-IP:8765/
+Ende
+Variable festlegen   Basis  =  Wenn-Ergebnis
+Inhalte von URL abrufen   [Basis]abholen/medien            (GET, X-Token)
+Wiederholen  [Inhalte von URL]  mal
+    Inhalte von URL abrufen   [Basis]abholen/medien/naechste    (GET, X-Token)
+    In Fotoalbum sichern   [Inhalte von URL]
+Ende
+Inhalte von URL abrufen   [Basis]abholen/dateien           (GET, X-Token)
+Wiederholen  [Inhalte von URL]  mal
+    Inhalte von URL abrufen   [Basis]abholen/dateien/naechste   (GET, X-Token)
+    Datei sichern   [Inhalte von URL]   (Ordner z. B. „lairdrop“, nicht nachfragen)
+Ende
+```
+
+1. Neuer Kurzbefehl „Vom Laptop holen“. Am schnellsten: in „An Laptop senden“
+   den `/netz`-Block (Abfrage, Wenn, Sonst, Ende) auswählen, kopieren und hier
+   einfügen.
+2. Aktion **Variable festlegen**: Name `Basis`, Wert *Wenn-Ergebnis*.
+3. **Inhalte von URL abrufen**: URL = Variable *Basis*, direkt dahinter
+   `abholen/medien` tippen; Methode GET; Header `X-Token`. Die Antwort ist die
+   Anzahl wartender Fotos/Videos.
+4. **Wiederholen** – als Anzahl *Inhalte von URL* (die Antwort aus Schritt 3).
+   Darin: **Inhalte von URL abrufen** mit `[Basis]abholen/medien/naechste`
+   (GET, `X-Token`) und **In Fotoalbum sichern**.
+5. Schritte 3–4 noch einmal mit `dateien` statt `medien`, und statt „In
+   Fotoalbum sichern“ die Aktion **Datei sichern**: „Fragen, wo gesichert
+   werden soll“ aus, einen Ordner wählen (z. B. *Auf meinem iPhone →
+   lairdrop*).
+6. Bequem auslösen, z. B. per **Auf Rückseite tippen** (Einstellungen →
+   Bedienungshilfen → Tippen → Auf Rückseite tippen → Doppeltippen). Ist das
+   schon belegt, die Zwischenablage auf Dreimal tippen legen – oder
+   Aktionstaste, Kontrollzentrum, Widget.
+
+Jede abgeholte Datei wandert auf dem Laptop nach `Sent`, die Meldung wechselt
+zu „Vom iPhone abgeholt“. Bricht eine Übertragung ab, bleibt die Datei in
+`Abholen` liegen. Was dort wartet, kann man auch unterwegs abholen – dann eben
+über Tailscale.
 
 Viele iPhone-Hotspots bieten nur IPv6 an; der Dienst lauscht deshalb bei
 gesetztem `HOTSPOT` auf IPv4 und IPv6, weist aber alles ab, was weder über
@@ -515,6 +574,7 @@ tailscale status
 | Kein Eintrag im Rechtsklick-Menü | `sudo dnf install nautilus-python`, dann `nautilus -q` |
 | Icons fehlen | Papirus installieren oder in `~/.local/share/icons` ablegen |
 | `tailscale file cp` braucht sudo | `sudo tailscale set --operator=$USER` |
+| Große Datei kommt am Hotspot nicht an | Sie wartet in `~/Send/Abholen` – auf dem iPhone „Vom Laptop holen“ ausführen |
 | Im Hotspot nicht erreichbar | `HOTSPOT` exakt wie in `nmcli` geschrieben? `journalctl --user -u iphone-upload` zeigt abgewiesene Anfragen |
 | Zwischenablage kommt nicht an / ist leer | `sudo dnf install wl-clipboard xclip`, dann `systemctl --user restart iphone-upload` |
 
