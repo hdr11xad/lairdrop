@@ -15,7 +15,12 @@ weiterhin abgewiesen.
   GET  /clipboard   Zwischenablage des Laptops -> iPhone
   GET  /netz        "hotspot", wenn der Laptop gerade am iPhone-Hotspot hängt,
                     sonst "tailscale" – damit wählt der Kurzbefehl den Weg
+  GET  /abholen/medien             Anzahl wartender Fotos/Videos in BASIS/Abholen
+  GET  /abholen/medien/naechste    älteste davon herunterladen (danach -> Sent)
+  GET  /abholen/dateien            dasselbe für alle anderen Dateien
+  GET  /abholen/dateien/naechste
 """
+import hashlib
 import http.server
 import ipaddress
 import json
@@ -47,7 +52,10 @@ CONF = lade_config(CONF_DIR / "config")
 HOST = CONF["LAPTOP_IP"]
 PORT = int(CONF.get("PORT", 8765))
 TOKEN = (CONF_DIR / "token").read_text().strip()
-DIR = pathlib.Path(CONF.get("BASIS", str(HOME / "Send"))) / "Receive"
+BASIS = pathlib.Path(CONF.get("BASIS", str(HOME / "Send")))
+DIR = BASIS / "Receive"
+ABHOLEN = BASIS / "Abholen"
+SENT = BASIS / "Sent"
 HOTSPOT = CONF.get("HOTSPOT", "").strip()
 TAILSCALE_V6 = ipaddress.ip_network("fd7a:115c:a1e0::/48")
 
@@ -190,6 +198,42 @@ def endung_raten(pfad, typ):
     return ""
 
 
+MEDIEN = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".webp",
+          ".mov", ".mp4", ".m4v", ".avi"}
+
+
+def wartende(art):
+    """Dateien in BASIS/Abholen, älteste zuerst; art = "medien" oder "dateien"."""
+    if not ABHOLEN.is_dir():
+        return []
+    dateien = [f for f in ABHOLEN.iterdir() if f.is_file() and not f.name.startswith(".")]
+    medien = art == "medien"
+    dateien = [f for f in dateien if (f.suffix.lower() in MEDIEN) == medien]
+    return sorted(dateien, key=lambda f: f.stat().st_mtime)
+
+
+def frei_in(ordner, name):
+    ziel = ordner / name
+    stamm, endung = pathlib.Path(name).stem, pathlib.Path(name).suffix
+    i = 1
+    while ziel.exists():
+        ziel = ordner / f"{stamm} ({i}){endung}"
+        i += 1
+    return ziel
+
+
+def abhol_meldung_id(name):
+    """ID der „Wartet aufs Abholen“-Meldung, die send-to-iphone.sh gespeichert hat."""
+    state = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "send-to-iphone" / "abholen"
+    datei = state / hashlib.md5(name.encode()).hexdigest()
+    try:
+        nid = datei.read_text().strip()
+        datei.unlink()
+        return nid
+    except OSError:
+        return ""
+
+
 def freier_name(name):
     ziel = DIR / name
     stamm, endung = pathlib.Path(name).stem, pathlib.Path(name).suffix
@@ -232,6 +276,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if self._pfad() == "/netz":
             return self._antwort(200, b"hotspot" if HOTSPOT and hotspot_adressen() else b"tailscale")
+        teile = self._pfad().strip("/").split("/")
+        if teile[0] == "abholen" and len(teile) in (2, 3) and teile[1] in ("medien", "dateien"):
+            if len(teile) == 2:
+                return self._antwort(200, str(len(wartende(teile[1]))).encode())
+            if teile[2] == "naechste":
+                return self._abholen(teile[1])
         if self._pfad() != "/clipboard":
             return self._antwort(404)
         daten = zwischenablage_lesen()
@@ -240,6 +290,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
         else:
             melden("Zwischenablage ist leer", "Nichts ans iPhone übertragen")
         self._antwort(200, daten)
+
+    # --- Abholen (Laptop -> iPhone, direkt) ---------------------------------
+    def _abholen(self, art):
+        liste = wartende(art)
+        if not liste:
+            return self._antwort(404)
+        f = liste[0]
+        typ = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+        ascii_name = f.name.encode("ascii", "replace").decode().replace('"', "_").replace("?", "_")
+        self.send_response(200)
+        self.send_header("Content-Type", typ)
+        self.send_header("Content-Length", str(f.stat().st_size))
+        self.send_header("Content-Disposition", f'attachment; filename="{ascii_name}"; '
+                         f"filename*=UTF-8''{urllib.parse.quote(f.name)}")
+        self.end_headers()
+        try:
+            with open(f, "rb") as quelle:
+                while chunk := quelle.read(1 << 20):
+                    self.wfile.write(chunk)
+            self.wfile.flush()
+        except OSError:  # Verbindung abgebrochen – Datei bleibt zum Abholen liegen
+            self.close_connection = True
+            return
+        SENT.mkdir(parents=True, exist_ok=True)
+        ziel = frei_in(SENT, f.name)
+        f.rename(ziel)
+        subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", N,
+                          "Vom iPhone abgeholt", ziel.name, str(SENT), "cloud-upload",
+                          abhol_meldung_id(f.name)])
 
     def _clipboard_empfangen(self):
         laenge = int(self.headers.get("Content-Length", 0))
