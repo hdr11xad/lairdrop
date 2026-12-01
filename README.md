@@ -94,7 +94,7 @@ und in den Kurzbefehlen auf dem iPhone. Im Code muss nichts geändert werden.
 | Ordner für Senden/Empfangen | Standard `~/Send` | Config `BASIS`, danach `./install.sh` |
 | Hotspot-Verbindung (optional) | `nmcli -t -f NAME connection show --active` am Hotspot | Config `HOTSPOT` |
 | Hostname für den Hotspot (optional) | `hostname -s` | Kurzbefehl: `http://HOSTNAME.local:8765/` |
-| Ab welcher Größe am Hotspot abgeholt wird (optional) | Standard `20` (MB) | Config `ABHOLEN_AB_MB` |
+| Ab welcher Größe am Hotspot abgeholt wird (optional) | Standard `20` (MB); `0` = alles abholen | Config `ABHOLEN_AB_MB` |
 
 Die Config liegt in `~/.config/iphone-drop/config` (Vorlage:
 `config.example`). Nach jeder Änderung:
@@ -250,7 +250,9 @@ ein iPhone kann Dateien nur dann direkt annehmen, wenn ein Kurzbefehl sie
 abholt. Deshalb: Hängt der Laptop am Hotspot, gehen kleine Dateien weiter
 automatisch per Taildrop raus; Dateien ab `ABHOLEN_AB_MB` (Standard 20 MB)
 wandern nach `~/Send/Abholen`, und eine Meldung „Wartet aufs Abholen“
-erscheint. Ein Tipp auf dem iPhone holt sie direkt ab.
+erscheint. Ein Tipp auf dem iPhone holt sie direkt ab. Mit `ABHOLEN_AB_MB=0`
+wartet am Hotspot jede Datei aufs Abholen – dann geht dort nichts mehr über
+den Relay.
 
 ```
 Inhalte von URL abrufen   http://LAPTOP-IP:8765/netz   (GET, Header X-Token)
@@ -295,6 +297,40 @@ Jede abgeholte Datei wandert auf dem Laptop nach `Sent`, die Meldung wechselt
 zu „Vom iPhone abgeholt“. Bricht eine Übertragung ab, bleibt die Datei in
 `Abholen` liegen. Was dort wartet, kann man auch unterwegs abholen – dann eben
 über Tailscale.
+
+Sehr große Dateien (mehrere GB): „Inhalte von URL abrufen“ hält die Datei im
+Kurzbefehl, und iOS begrenzt Speicher und Laufzeit von Kurzbefehlen – vor
+allem im Hintergrund. Erst mit 1–3 GB testen; bricht es ab, bleibt die Datei
+in `Abholen`.
+
+**Was jetzt noch über Mobilfunk läuft**
+
+| Fall | Mobilfunk? |
+|---|---|
+| Laptop am Hotspot, iPhone → Laptop | nein (direkt) |
+| Laptop am Hotspot, Laptop → iPhone ab `ABHOLEN_AB_MB` | nein (Abholen) |
+| Laptop am Hotspot, Laptop → iPhone darunter | ja, Taildrop über Relay – doppelt gezählt; mit `ABHOLEN_AB_MB=0` nicht mehr |
+| Laptop am Hotspot, `/netz`-Abfrage, Zwischenablage | ja, ein paar KB |
+| iPhone im Mobilfunk, Laptop woanders | ja, einfach gezählt – unvermeidbar, siehe Warnung unten |
+
+**Warnung vor mobilen Daten (Kurzbefehl)**
+
+Der Laptop kann nicht erkennen, ob das iPhone unterwegs im WLAN oder im
+Mobilfunk hängt – das iPhone schon. In „An Laptop senden“ (und genauso in
+„Vom Laptop holen“) direkt nach `Ende` des `/netz`-Blocks einfügen:
+
+```
+Netzwerkdetails abrufen   WLAN → Netzwerkname
+Wenn  alle Bedingungen zutreffen:
+      Netzwerkdetails  hat keinen Wert
+      Inhalte von URL (/netz)  ist nicht  hotspot
+    Warnung anzeigen  „Über mobile Daten senden?“   (Abbrechen-Taste an)
+Ende
+```
+
+Ohne WLAN-Namen ist das iPhone im Mobilfunk. Ist es selbst der Hotspot, hat es
+ebenfalls keinen WLAN-Namen – deshalb die zweite Bedingung. Tippt man in der
+Warnung auf **Abbrechen**, stoppt der Kurzbefehl; nichts wird übertragen.
 
 Viele iPhone-Hotspots bieten nur IPv6 an; der Dienst lauscht deshalb bei
 gesetztem `HOTSPOT` auf IPv4 und IPv6, weist aber alles ab, was weder über
