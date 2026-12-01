@@ -286,8 +286,10 @@ Ende
    Fotoalbum sichern“ die Aktion **Datei sichern**: „Fragen, wo gesichert
    werden soll“ aus, einen Ordner wählen (z. B. *Auf meinem iPhone →
    lairdrop*).
-6. Bequem auslösen: Aktionstaste, Kontrollzentrum oder Widget (siehe
-   *Einstellungen auf dem iPhone*).
+6. Bequem auslösen, z. B. per **Auf Rückseite tippen** (Einstellungen →
+   Bedienungshilfen → Tippen → Auf Rückseite tippen → Doppeltippen). Ist das
+   schon belegt, die Zwischenablage auf Dreimal tippen legen – oder
+   Aktionstaste, Kontrollzentrum, Widget.
 
 Jede abgeholte Datei wandert auf dem Laptop nach `Sent`, die Meldung wechselt
 zu „Vom iPhone abgeholt“. Bricht eine Übertragung ab, bleibt die Datei in
