@@ -96,3 +96,6 @@ info "Fertig."
 echo "  Senden:     Dateien nach $BASIS/iPhone legen, Strg+Ü oder Rechtsklick → „An iPhone senden“"
 echo "  Empfangen:  landet in $BASIS/Receive"
 echo "  Kurzbefehl: http://$LAPTOP_IP:$PORT/  (Token: $CONF_DIR/token)"
+if [ -n "${HOTSPOT:-}" ]; then
+  echo "  Im Hotspot „$HOTSPOT“: http://$(hostname -s).local:$PORT/"
+fi

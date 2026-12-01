@@ -43,7 +43,7 @@ Icons: `cloud-upload` / `cloud-download` / `edit-paste` aus Papirus-Dark (Fallba
 |---|---|
 | `bin/send-to-iphone.sh` | Schickt alles aus `iPhone/` per `tailscale file cp` und verschiebt es nach `Sent/` |
 | `systemd/send-to-iphone.path` | Startet das Sende-Skript, sobald `iPhone/` nicht leer ist |
-| `bin/iphone-upload-server.py` | Kleiner HTTP-Empfang, lauscht **nur auf der Tailscale-IP**; Ziel des iPhone-Kurzbefehls |
+| `bin/iphone-upload-server.py` | Kleiner HTTP-Empfang, nimmt **nur über Tailscale** an (optional zusätzlich im iPhone-Hotspot); Ziel des iPhone-Kurzbefehls |
 | `bin/receive-from-iphone.sh` | Holt per Taildrop gesendete Dateien ab (`tailscale file get --wait`) |
 | `bin/notify-open.sh` | Klickbare Benachrichtigung, die einen Ordner öffnet; kann ältere Meldungen ersetzen |
 | `bin/papirus-icon.sh` | Sucht ein Icon in Papirus-Dark |
@@ -145,6 +145,33 @@ sind Token und IP schon eingetragen.
   **Immer erlauben** wählen.
 - **VPN immer verbunden:** Tailscale-App → Einstellungen → **VPN On Demand**
   einschalten, *Wi-Fi* und *Cellular* auf **Always**.
+
+### Direkt im iPhone-Hotspot (optional)
+
+Hängt der Laptop am Hotspot des iPhones, kommt Tailscale oft nicht direkt
+durch und schickt alles über ein Relay (`tailscale status` zeigt dann
+`relay "fra"`). Jede Datei geht so zweimal durchs Mobilfunknetz: langsam und
+mit doppeltem Datenvolumen. Abhilfe: Der Empfangsdienst nimmt im Hotspot
+Anfragen auch direkt an.
+
+1. Namen der Hotspot-Verbindung herausfinden (am Hotspot verbunden):
+   ```bash
+   nmcli -t -f NAME connection show --active
+   ```
+2. In `~/.config/iphone-drop/config` eintragen, z. B.
+   `HOTSPOT="iPhone von Christian"`, dann
+   `systemctl --user restart iphone-upload`.
+3. Test: am Hotspot auf dem iPhone in Safari `http://HOSTNAME.local:8765/`
+   öffnen (`HOSTNAME` = Ausgabe von `hostname -s`). Eine leere Seite heißt:
+   erreichbar. „Verbindung nicht möglich“ heißt: nicht erreichbar.
+4. Im Kurzbefehl vor „Inhalte von URL abrufen“ **Aus Menü auswählen** mit
+   „Hotspot“ und „Unterwegs“ einfügen; im Hotspot-Zweig als URL
+   `http://HOSTNAME.local:8765/`, sonst wie bisher die Tailscale-IP.
+
+Viele iPhone-Hotspots bieten nur IPv6 an; der Dienst lauscht deshalb bei
+gesetztem `HOTSPOT` auf IPv4 und IPv6, weist aber alles ab, was weder über
+Tailscale noch über die Hotspot-Verbindung kommt (Protokoll:
+`journalctl --user -u iphone-upload`).
 
 ### Kurzbefehle teilen – Vorsicht
 
@@ -419,6 +446,7 @@ tailscale status
 | Kein Eintrag im Rechtsklick-Menü | `sudo dnf install nautilus-python`, dann `nautilus -q` |
 | Icons fehlen | Papirus installieren oder in `~/.local/share/icons` ablegen |
 | `tailscale file cp` braucht sudo | `sudo tailscale set --operator=$USER` |
+| Im Hotspot nicht erreichbar | `HOTSPOT` exakt wie in `nmcli` geschrieben? `journalctl --user -u iphone-upload` zeigt abgewiesene Anfragen |
 | Zwischenablage kommt nicht an / ist leer | `sudo dnf install wl-clipboard xclip`, dann `systemctl --user restart iphone-upload` |
 
 ## Sicherheit
@@ -427,6 +455,10 @@ tailscale status
   Ende-zu-Ende verschlüsselt – auch die HTTP-Anfrage des Kurzbefehls.
 - Der Empfangsdienst lauscht ausschließlich auf der Tailscale-IP, ist also aus dem
   lokalen WLAN nicht erreichbar, und nimmt nur Anfragen mit gültigem Token an.
+- Ausnahme, nur wenn `HOTSPOT` gesetzt ist: Im eigenen iPhone-Hotspot nimmt er
+  Anfragen auch direkt an. Dieser Weg ist nur durch das WLAN-Passwort des
+  Hotspots geschützt, nicht durch Tailscale; den Hotspot-Zweig des Kurzbefehls
+  deshalb nur dort benutzen. Aus allen anderen Netzen wird weiter abgewiesen.
 - Token und Konfiguration liegen nur lokal (`~/.config/iphone-drop`) und sind per
   `.gitignore` vom Repo ausgeschlossen.
 - Wer weitere Personen ins Tailnet einlädt, sollte per ACLs festlegen, wer den

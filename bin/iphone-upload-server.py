@@ -5,15 +5,24 @@ Lauscht nur auf der Tailscale-IP des Laptops; jede Anfrage braucht den
 Header X-Token. Der Transport ist durch den WireGuard-Tunnel von Tailscale
 verschlüsselt.
 
+Ist in der Config HOTSPOT gesetzt (Name der WLAN-Verbindung des
+iPhone-Hotspots), ist der Dienst zusätzlich direkt im Hotspot erreichbar –
+ohne Umweg über ein Tailscale-Relay. Anfragen über andere Netze werden
+weiterhin abgewiesen.
+
   POST /            Datei empfangen (Header X-Filename) -> BASIS/Receive
   POST /clipboard   Zwischenablage vom iPhone -> Zwischenablage des Laptops
   GET  /clipboard   Zwischenablage des Laptops -> iPhone
 """
 import http.server
+import ipaddress
+import json
 import mimetypes
 import os
 import pathlib
+import socket
 import subprocess
+import sys
 import urllib.parse
 import zipfile
 
@@ -37,6 +46,49 @@ HOST = CONF["LAPTOP_IP"]
 PORT = int(CONF.get("PORT", 8765))
 TOKEN = (CONF_DIR / "token").read_text().strip()
 DIR = pathlib.Path(CONF.get("BASIS", str(HOME / "Send"))) / "Receive"
+HOTSPOT = CONF.get("HOTSPOT", "").strip()
+TAILSCALE_V6 = ipaddress.ip_network("fd7a:115c:a1e0::/48")
+
+
+def _ip(text):
+    """Adresse normalisieren: Zonen-ID entfernen, ::ffff:a.b.c.d -> a.b.c.d."""
+    adr = ipaddress.ip_address(text.split("%", 1)[0])
+    if adr.version == 6 and adr.ipv4_mapped:
+        return adr.ipv4_mapped
+    return adr
+
+
+def hotspot_adressen():
+    """Eigene Adressen auf dem Gerät, das gerade mit dem Hotspot verbunden ist."""
+    try:
+        aktiv = subprocess.run(["nmcli", "-t", "-f", "DEVICE,NAME", "connection", "show", "--active"],
+                               capture_output=True, text=True, timeout=3).stdout
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return set()
+    geraete = []
+    for zeile in aktiv.splitlines():
+        geraet, _, name = zeile.partition(":")
+        if name.replace("\\:", ":").replace("\\\\", "\\") == HOTSPOT:
+            geraete.append(geraet)
+    adressen = set()
+    for geraet in geraete:
+        try:
+            info = json.loads(subprocess.run(["ip", "-j", "addr", "show", "dev", geraet],
+                                             capture_output=True, text=True, timeout=3).stdout or "[]")
+        except (subprocess.TimeoutExpired, json.JSONDecodeError):
+            continue
+        for eintrag in info:
+            for a in eintrag.get("addr_info", []):
+                adressen.add(_ip(a["local"]))
+    return adressen
+
+
+def zugang_erlaubt(lokal):
+    """Nur Anfragen an die Tailscale-Adressen des Laptops – oder an seine Hotspot-Adressen."""
+    adr = _ip(lokal)
+    if adr == _ip(HOST) or adr in TAILSCALE_V6:
+        return True
+    return bool(HOTSPOT) and adr in hotspot_adressen()
 # --- ab hier gemeinsamer Code ---
 MAX_CLIP = 50 * 1024 * 1024  # 50 MB
 N = str(HOME / ".local/bin/notify-open.sh")
@@ -156,6 +208,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _token_ok(self):
+        lokal = self.connection.getsockname()[0]
+        if not zugang_erlaubt(lokal):
+            print(f"abgewiesen: Anfrage an {lokal} von {self.client_address[0]} "
+                  f"(weder Tailscale noch Hotspot „{HOTSPOT}“)", file=sys.stderr, flush=True)
+            self.close_connection = True
+            self._antwort(403)
+            return False
         if self.headers.get("X-Token") != TOKEN:
             self.close_connection = True
             self._antwort(403)
@@ -240,5 +299,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class DualStackServer(http.server.ThreadingHTTPServer):
+    """Lauscht auf allen Adressen (IPv4 und IPv6) – nötig, weil iPhone-Hotspots
+    oft nur IPv6 anbieten. Wer rein darf, entscheidet zugang_erlaubt()."""
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
 if __name__ == "__main__":
-    http.server.ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    if HOTSPOT:
+        try:
+            server = DualStackServer(("::", PORT), Handler)
+        except OSError:  # IPv6 im System abgeschaltet
+            server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+        server.serve_forever()
+    else:
+        http.server.ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

@@ -10,5 +10,11 @@ LAPTOP_IP="100.64.0.1"
 # Port des Empfangsdienstes (nur über Tailscale erreichbar)
 PORT=8765
 
+# Optional: Name der WLAN-Verbindung des iPhone-Hotspots (anzeigen mit:
+# nmcli -t -f NAME connection show --active). Ist er gesetzt, nimmt der
+# Empfangsdienst im Hotspot Anfragen auch direkt an (http://HOSTNAME.local:PORT/)
+# statt nur über Tailscale – schneller und ohne doppeltes Datenvolumen.
+HOTSPOT=""
+
 # Basisordner mit den Unterordnern iPhone/, Receive/ und Sent/
 BASIS="$HOME/Send"
