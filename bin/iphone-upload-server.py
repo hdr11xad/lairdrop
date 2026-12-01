@@ -13,6 +13,8 @@ weiterhin abgewiesen.
   POST /            Datei empfangen (Header X-Filename) -> BASIS/Receive
   POST /clipboard   Zwischenablage vom iPhone -> Zwischenablage des Laptops
   GET  /clipboard   Zwischenablage des Laptops -> iPhone
+  GET  /netz        "hotspot", wenn der Laptop gerade am iPhone-Hotspot hängt,
+                    sonst "tailscale" – damit wählt der Kurzbefehl den Weg
 """
 import http.server
 import ipaddress
@@ -228,6 +230,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._token_ok():
             return
+        if self._pfad() == "/netz":
+            return self._antwort(200, b"hotspot" if HOTSPOT and hotspot_adressen() else b"tailscale")
         if self._pfad() != "/clipboard":
             return self._antwort(404)
         daten = zwischenablage_lesen()

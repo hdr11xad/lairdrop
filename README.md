@@ -76,6 +76,32 @@ Konfiguration und Token bleiben dabei erhalten.
 Empfohlen in der Tailscale-Verwaltung (login.tailscale.com → Machines):
 bei Laptop und iPhone **Disable key expiry**.
 
+## Für dich anpassen
+
+Alles Persönliche steht an genau zwei Stellen: in der Config auf dem Laptop
+und in den Kurzbefehlen auf dem iPhone. Im Code muss nichts geändert werden.
+
+| Wert | Wo herausfinden | Wo eintragen |
+|---|---|---|
+| Tailscale-IP des Laptops (`LAPTOP-IP`) | `tailscale ip -4` | Config `LAPTOP_IP` (macht `install.sh`) und in jedem Kurzbefehl |
+| Tailscale-Name des iPhones | `tailscale file cp --targets` | Config `ZIEL` (macht `install.sh`) |
+| Token | `cat ~/.config/iphone-drop/token` | in jedem Kurzbefehl als Header `X-Token` |
+| Port | Standard `8765` | Config `PORT` und in jedem Kurzbefehl |
+| Ordner für Senden/Empfangen | Standard `~/Send` | Config `BASIS`, danach `./install.sh` |
+| Hotspot-Verbindung (optional) | `nmcli -t -f NAME connection show --active` am Hotspot | Config `HOTSPOT` |
+| Hostname für den Hotspot (optional) | `hostname -s` | Kurzbefehl: `http://HOSTNAME.local:8765/` |
+
+Die Config liegt in `~/.config/iphone-drop/config` (Vorlage:
+`config.example`). Nach jeder Änderung:
+
+```bash
+systemctl --user restart iphone-upload send-to-iphone.path taildrop-empfang
+```
+
+`install.sh` überschreibt eine vorhandene Config und den Token nicht. Ändert
+sich die Tailscale-IP (z. B. nach Neuanmeldung des Laptops im Tailnet),
+`LAPTOP_IP` in der Config und die URLs in den Kurzbefehlen anpassen.
+
 ## iPhone-Kurzbefehle erstellen
 
 Es gibt drei Kurzbefehle. Alle sprechen den Empfangsdienst des Laptops über
@@ -148,29 +174,72 @@ sind Token und IP schon eingetragen.
 
 ### Direkt im iPhone-Hotspot (optional)
 
-Hängt der Laptop am Hotspot des iPhones, kommt Tailscale oft nicht direkt
-durch und schickt alles über ein Relay (`tailscale status` zeigt dann
-`relay "fra"`). Jede Datei geht so zweimal durchs Mobilfunknetz: langsam und
-mit doppeltem Datenvolumen. Abhilfe: Der Empfangsdienst nimmt im Hotspot
-Anfragen auch direkt an.
+Hängt der Laptop am Hotspot des eigenen iPhones, kommt Tailscale oft nicht
+direkt durch und schickt alles über ein Relay (`tailscale status` zeigt dann
+z. B. `relay "fra"`). Jede Datei geht so zweimal durchs Mobilfunknetz: langsam
+und mit doppeltem Datenvolumen. Mit der Option `HOTSPOT` nimmt der
+Empfangsdienst im Hotspot Anfragen auch direkt an, und der Kurzbefehl wählt
+den Weg automatisch:
 
-1. Namen der Hotspot-Verbindung herausfinden (am Hotspot verbunden):
+| Situation | Weg |
+|---|---|
+| Laptop am iPhone-Hotspot | direkt über `HOSTNAME.local` |
+| Beide im selben WLAN | Tailscale – verbindet dort selbst direkt |
+| Alles andere (unterwegs, eduroam …) | Tailscale, notfalls über Relay |
+
+**Laptop einrichten**
+
+1. Laptop mit dem iPhone-Hotspot verbinden und den Verbindungsnamen anzeigen:
    ```bash
    nmcli -t -f NAME connection show --active
    ```
-2. In `~/.config/iphone-drop/config` eintragen, z. B.
-   `HOTSPOT="iPhone von Christian"`, dann
+2. Den Namen in `~/.config/iphone-drop/config` eintragen, z. B.
+   `HOTSPOT="iPhone von Alex"`, dann
    `systemctl --user restart iphone-upload`.
-3. Test: am Hotspot auf dem iPhone in Safari `http://HOSTNAME.local:8765/`
-   öffnen (`HOSTNAME` = Ausgabe von `hostname -s`). Eine leere Seite heißt:
+3. Test: auf dem iPhone in Safari `http://HOSTNAME.local:8765/` öffnen
+   (`HOSTNAME` = Ausgabe von `hostname -s`). Eine leere Seite heißt:
    erreichbar. „Verbindung nicht möglich“ heißt: nicht erreichbar.
-4. Im Kurzbefehl vor „Inhalte von URL abrufen“ **Aus Menü auswählen** mit
-   „Hotspot“ und „Unterwegs“ einfügen; im Hotspot-Zweig als URL
-   `http://HOSTNAME.local:8765/`, sonst wie bisher die Tailscale-IP.
+
+**Kurzbefehl „An Laptop senden“ erweitern**
+
+Direkt nach der ersten Zeile („… von Share-Sheet erhalten“) einfügen:
+
+```
+Inhalte von URL abrufen   http://LAPTOP-IP:8765/netz   (GET, Header X-Token)
+Wenn  Inhalte von URL  ist  hotspot
+    Text: http://HOSTNAME.local:8765/
+Sonst
+    Text: http://LAPTOP-IP:8765/
+Ende
+Inhalte von URL abrufen   URL: Wenn-Ergebnis   (POST, wie bisher)
+```
+
+1. Aktion **Inhalte von URL abrufen** hinzufügen und unter die erste Zeile
+   ziehen: URL `http://LAPTOP-IP:8765/netz`, Methode **GET**, Header
+   `X-Token` → Token. Kein Anforderungstext – bei POST würde der Laptop die
+   Anfrage als Datei speichern.
+2. Aktion **Wenn** darunter: *Inhalte von URL* **ist** `hotspot`.
+3. Zwischen **Wenn** und **Sonst** eine Aktion **Text** mit
+   `http://HOSTNAME.local:8765/`, zwischen **Sonst** und **Ende** eine
+   Aktion **Text** mit `http://LAPTOP-IP:8765/`.
+4. In der bestehenden POST-Aktion (jetzt unter **Ende**) die URL löschen und
+   die Variable **Wenn-Ergebnis** einsetzen.
+5. Beim ersten Senden zweimal **Immer erlauben** (Tailscale-IP und `.local`).
+
+Prüfen, welchen Weg eine Datei genommen hat – direkt nach dem Senden:
+```bash
+ss -tan | grep 8765
+```
+Eine IPv6-Adresse (`[2a…]`) als Gegenstelle heißt direkt über den Hotspot,
+`100.…` heißt über Tailscale. Die kurze Abfrage an `/netz` läuft immer über
+Tailscale.
+
+Die Zwischenablage-Kurzbefehle muss man nicht umbauen – bei ein paar Bytes
+fällt der Umweg nicht ins Gewicht.
 
 Viele iPhone-Hotspots bieten nur IPv6 an; der Dienst lauscht deshalb bei
 gesetztem `HOTSPOT` auf IPv4 und IPv6, weist aber alles ab, was weder über
-Tailscale noch über die Hotspot-Verbindung kommt (Protokoll:
+Tailscale noch über die gerade aktive Hotspot-Verbindung kommt (Protokoll:
 `journalctl --user -u iphone-upload`).
 
 ### Kurzbefehle teilen – Vorsicht

@@ -98,4 +98,5 @@ echo "  Empfangen:  landet in $BASIS/Receive"
 echo "  Kurzbefehl: http://$LAPTOP_IP:$PORT/  (Token: $CONF_DIR/token)"
 if [ -n "${HOTSPOT:-}" ]; then
   echo "  Im Hotspot „$HOTSPOT“: http://$(hostname -s).local:$PORT/"
+  echo "  Weg-Abfrage für den Kurzbefehl: http://$LAPTOP_IP:$PORT/netz"
 fi
