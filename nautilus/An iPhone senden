@@ -1,7 +1,11 @@
 #!/bin/bash
 # Nautilus-Skript: kopiert die markierten Dateien in den Sendeordner.
-# Tastenkürzel: Strg+Ü (siehe scripts-accels)
+# Das Gerät steht im Dateinamen: „An iPhone senden“ → $BASIS/iPhone,
+# „An iPad senden“ → $BASIS/iPad (install.sh legt je Gerät eine Kopie an).
+# Tastenkürzel für das iPhone: Strg+Ü (siehe scripts-accels)
 source "$HOME/.config/iphone-drop/config"
+geraet="${0##*/An }"; geraet="${geraet% senden}"
+mkdir -p "$BASIS/$geraet"
 for f in "$@"; do
-  [ -f "$f" ] && cp -- "$f" "$BASIS/iPhone/"
+  [ -f "$f" ] && cp -- "$f" "$BASIS/$geraet/"
 done

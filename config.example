@@ -4,6 +4,13 @@
 # Tailscale-Name des iPhones (anzeigen mit: tailscale file cp --targets)
 ZIEL="mein-iphone"
 
+# Optional: weitere Apple-Geräte, an die der Laptop senden soll – je Gerät
+# Name=Tailscale-Name, mit Leerzeichen getrennt. Für jedes gibt es einen
+# eigenen Sendeordner BASIS/<Name> und „An <Name> senden“ in Nautilus.
+# Beispiel: WEITERE_ZIELE="iPad=ipad-von-anna"
+# (Tailscale-Namen anzeigen: tailscale file cp --targets)
+WEITERE_ZIELE=""
+
 # Tailscale-IP dieses Laptops (anzeigen mit: tailscale ip -4)
 LAPTOP_IP="100.64.0.1"
 

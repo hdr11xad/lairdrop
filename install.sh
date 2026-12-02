@@ -53,6 +53,17 @@ chmod 600 "$CONF_DIR/token"
 # --- Ordner -----------------------------------------------------------------
 mkdir -p "$BASIS/iPhone" "$BASIS/Receive" "$BASIS/Sent" "$BASIS/Abholen" "$HOME/.cache/taildrop-eingang"
 
+# Weitere Geräte (WEITERE_ZIELE="iPad=tailscale-name …"): je ein Sendeordner
+weitere=()
+for eintrag in ${WEITERE_ZIELE:-}; do
+  name="${eintrag%%=*}"
+  if [[ "$eintrag" == *=* && "$name" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    weitere+=("$name"); mkdir -p "$BASIS/$name"
+  else
+    warn "WEITERE_ZIELE: „$eintrag“ ignoriert (Format: Name=tailscale-name, Name nur A–Z, 0–9, _ und -)"
+  fi
+done
+
 # --- Skripte ----------------------------------------------------------------
 info "Installiere Skripte nach $BIN …"
 mkdir -p "$BIN"
@@ -66,6 +77,9 @@ mkdir -p "$UNITS"
 for f in "$REPO"/systemd/*; do
   sed "s|@BASIS@|$BASIS|g" "$f" > "$UNITS/$(basename "$f")"
 done
+for name in "${weitere[@]}"; do   # .path-Unit überwacht auch die weiteren Ordner
+  sed -i "\|^DirectoryNotEmpty=.*/iPhone\$|a DirectoryNotEmpty=$BASIS/$name" "$UNITS/send-to-iphone.path"
+done
 systemctl --user daemon-reload
 systemctl --user enable send-to-iphone.path taildrop-empfang.service iphone-upload.service
 systemctl --user restart send-to-iphone.path taildrop-empfang.service iphone-upload.service
@@ -74,6 +88,9 @@ systemctl --user restart send-to-iphone.path taildrop-empfang.service iphone-upl
 info "Richte Nautilus ein …"
 mkdir -p "$HOME/.local/share/nautilus/scripts" "$HOME/.config/nautilus"
 install -m 755 "$REPO/nautilus/An iPhone senden" "$HOME/.local/share/nautilus/scripts/"
+for name in "${weitere[@]}"; do
+  install -m 755 "$REPO/nautilus/An iPhone senden" "$HOME/.local/share/nautilus/scripts/An $name senden"
+done
 accels="$HOME/.config/nautilus/scripts-accels"
 touch "$accels"
 grep -q 'An iPhone senden$' "$accels" || echo '<Control>udiaeresis An iPhone senden' >> "$accels"
@@ -94,6 +111,9 @@ fi
 echo
 info "Fertig."
 echo "  Senden:     Dateien nach $BASIS/iPhone legen, Strg+Ü oder Rechtsklick → „An iPhone senden“"
+for name in "${weitere[@]}"; do
+  echo "              an $name: Dateien nach $BASIS/$name legen oder Rechtsklick → „An $name senden“"
+done
 echo "  Empfangen:  landet in $BASIS/Receive"
 echo "  Kurzbefehl: http://$LAPTOP_IP:$PORT/  (Token: $CONF_DIR/token)"
 if [ -n "${HOTSPOT:-}" ]; then
