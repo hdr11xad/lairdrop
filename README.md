@@ -90,7 +90,7 @@ und in den Kurzbefehlen auf dem iPhone. Im Code muss nichts geändert werden.
 |---|---|---|
 | Tailscale-IP des Laptops (`LAPTOP-IP`) | `tailscale ip -4` | Config `LAPTOP_IP` (macht `install.sh`) und in jedem Kurzbefehl |
 | Tailscale-Name des iPhones | `tailscale file cp --targets` | Config `ZIEL` (macht `install.sh`) |
-| Token | `cat ~/.config/iphone-drop/token` | in jedem Kurzbefehl als Header `X-Token` |
+| Token | `cat ~/.config/iphone-drop/token` – oder als QR-Code fürs iPhone: `tr -d '\n' < ~/.config/iphone-drop/token \| qrencode -t ansiutf8` | in jedem Kurzbefehl als Header `X-Token` |
 | Port | Standard `8765` | Config `PORT` und in jedem Kurzbefehl |
 | Ordner für Senden/Empfangen | Standard `~/Send` | Config `BASIS`, danach `./install.sh` |
 | Hotspot-Verbindung (optional) | `nmcli -t -f NAME connection show --active` am Hotspot | Config `HOTSPOT` |
@@ -651,6 +651,7 @@ tailscale status
 | Icons fehlen | Papirus installieren oder in `~/.local/share/icons` ablegen |
 | `tailscale file cp` braucht sudo | `sudo tailscale set --operator=$USER` |
 | Große Datei kommt am Hotspot nicht an | Sie wartet in `~/Send/Abholen` – auf dem iPhone „Vom Laptop holen“ ausführen |
+| Kurzbefehl läuft durch, aber nichts kommt an | Antwort der Aktion antippen bzw. `journalctl --user -u iphone-upload -n 20`: „Token falsch/fehlt“ → Token im Header neu einfügen |
 | Im Hotspot nicht erreichbar | `HOTSPOT` exakt wie in `nmcli` geschrieben? `journalctl --user -u iphone-upload` zeigt abgewiesene Anfragen |
 | Zwischenablage kommt nicht an / ist leer | `sudo dnf install wl-clipboard xclip`, dann `systemctl --user restart iphone-upload` |
 
