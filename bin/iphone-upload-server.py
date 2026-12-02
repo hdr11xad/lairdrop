@@ -375,7 +375,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 ziel = freier_name(stamm + endung)
         tmp.rename(ziel)
         subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", N,
-                          "Vom iPhone empfangen", ziel.name, str(DIR), "cloud-download", nid])
+                          "Vom iPhone empfangen", ziel.name, str(DIR), "cloud-download", nid,
+                          str(ziel)])
         self._antwort(200, b"ok")
 
     def log_message(self, *args):

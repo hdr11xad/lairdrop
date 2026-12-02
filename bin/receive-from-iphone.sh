@@ -17,6 +17,6 @@ while true; do
       i=$((i+1))
     done
     mv "$f" "$ziel"
-    systemd-run --user --quiet --collect "$N" "Vom iPhone empfangen" "$(basename "$ziel")" "$DIR" cloud-download
+    systemd-run --user --quiet --collect "$N" "Vom iPhone empfangen" "$(basename "$ziel")" "$DIR" cloud-download "" "$ziel"
   done
 done
