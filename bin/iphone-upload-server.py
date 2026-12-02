@@ -21,6 +21,7 @@ weiterhin abgewiesen.
   GET  /abholen/dateien/naechste
 """
 import hashlib
+import hmac
 import http.server
 import ipaddress
 import json
@@ -259,11 +260,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             print(f"abgewiesen: Anfrage an {lokal} von {self.client_address[0]} "
                   f"(weder Tailscale noch Hotspot „{HOTSPOT}“)", file=sys.stderr, flush=True)
             self.close_connection = True
-            self._antwort(403)
+            self._antwort(403, "Abgewiesen: falsches Netz\n".encode())
             return False
-        if self.headers.get("X-Token") != TOKEN:
+        # Leerzeichen/Zeilenumbrüche drumherum ignorieren (z. B. vom Kopieren per QR-Code)
+        gesendet = (self.headers.get("X-Token") or "").strip()
+        if not hmac.compare_digest(gesendet.encode(), TOKEN.encode()):
+            grund = "fehlt" if not gesendet else f"falsch ({len(gesendet)} statt {len(TOKEN)} Zeichen)"
+            print(f"abgewiesen: Token {grund} – {self.command} {self.path} von {self.client_address[0]}",
+                  file=sys.stderr, flush=True)
             self.close_connection = True
-            self._antwort(403)
+            self._antwort(403, f"Token {grund}\n".encode())
             return False
         return True
 
