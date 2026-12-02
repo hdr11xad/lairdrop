@@ -96,6 +96,7 @@ und in den Kurzbefehlen auf dem iPhone. Im Code muss nichts geändert werden.
 | Hotspot-Verbindung (optional) | `nmcli -t -f NAME connection show --active` am Hotspot | Config `HOTSPOT` |
 | Hostname für den Hotspot (optional) | `hostname -s` | Kurzbefehl: `http://HOSTNAME.local:8765/` |
 | Ab welcher Größe am Hotspot abgeholt wird (optional) | Standard `20` (MB); `0` = alles abholen | Config `ABHOLEN_AB_MB` |
+| Weitere Geräte, z. B. iPad (optional) | `tailscale file cp --targets` | Config `WEITERE_ZIELE="iPad=tailscale-name"`, danach `./install.sh` |
 
 Die Config liegt in `~/.config/iphone-drop/config` (Vorlage:
 `config.example`). Nach jeder Änderung:
@@ -107,6 +108,42 @@ systemctl --user restart iphone-upload send-to-iphone.path taildrop-empfang
 `install.sh` überschreibt eine vorhandene Config und den Token nicht. Ändert
 sich die Tailscale-IP (z. B. nach Neuanmeldung des Laptops im Tailnet),
 `LAPTOP_IP` in der Config und die URLs in den Kurzbefehlen anpassen.
+
+### Mehrere Apple-Geräte (z. B. iPhone und iPad)
+
+Ans iPhone (`ZIEL`) sendet der Laptop über `~/Send/iPhone`. Für jedes weitere
+Gerät kommt ein Eintrag in `WEITERE_ZIELE` – Name (wird zum Ordnernamen) und
+Tailscale-Name, mehrere mit Leerzeichen getrennt:
+
+```bash
+WEITERE_ZIELE="iPad=ipad-von-anna"
+```
+
+Danach `./install.sh` erneut ausführen. Es entstehen `~/Send/iPad` und in
+Nautilus „An iPad senden“ (Rechtsklick; Strg+Ü bleibt fürs iPhone). Dateien
+dort gehen per Taildrop ans iPad. Abholen am Hotspot gibt es nur fürs iPhone
+(`ZIEL`) – dessen Hotspot ist gemeint. Senden *an* den Laptop, die
+Zwischenablage und „Vom Laptop holen“ funktionieren auf jedem Gerät mit
+denselben Kurzbefehlen.
+
+### Auf einem weiteren Laptop (andere Person)
+
+- **Eigener Hostname**, bevor Tailscale eingerichtet wird – sonst heißen zwei
+  Laptops `fedora`, und `fedora.local` und die Tailscale-Namen kollidieren:
+  `sudo hostnamectl hostname anna-laptop`
+- **Tailscale:** Im selben Tailnet die Person als **eigene Nutzerin einladen**
+  (Admin-Konsole → Users → Invite) und auf ihren Geräten mit *ihrem* Konto
+  anmelden. Taildrop schickt nur zwischen Geräten desselben Kontos; so sieht
+  ihr Laptop nur ihre Geräte als Ziel.
+- **lairdrop** wie unter *Installation*. Jeder Laptop bekommt seinen eigenen
+  Token; die Kurzbefehle auf ihren Geräten brauchen ihre Laptop-IP, ihren
+  Token und ihren Hostnamen.
+- **Kurzbefehle übertragen:** In der Kurzbefehle-App lange auf einen
+  Kurzbefehl drücken → Teilen → AirDrop an ihr iPhone/iPad. Danach dort IP,
+  Hostname und Token ersetzen. (Nicht als öffentlichen iCloud-Link teilen –
+  der Token steckt darin, siehe unten.)
+- **iPad:** Es gibt kein „Auf Rückseite tippen“ – „Vom Laptop holen“ ins
+  Kontrollzentrum oder als Widget legen.
 
 ## iPhone-Kurzbefehle erstellen
 
