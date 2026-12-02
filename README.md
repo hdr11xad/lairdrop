@@ -131,10 +131,12 @@ denselben Kurzbefehlen.
 - **Eigener Hostname**, bevor Tailscale eingerichtet wird – sonst heißen zwei
   Laptops `fedora`, und `fedora.local` und die Tailscale-Namen kollidieren:
   `sudo hostnamectl hostname anna-laptop`
-- **Tailscale:** Im selben Tailnet die Person als **eigene Nutzerin einladen**
-  (Admin-Konsole → Users → Invite) und auf ihren Geräten mit *ihrem* Konto
-  anmelden. Taildrop schickt nur zwischen Geräten desselben Kontos; so sieht
-  ihr Laptop nur ihre Geräte als Ziel.
+- **Tailscale:** Am einfachsten bekommt die Person ein **eigenes
+  Tailscale-Konto** (eigenes Tailnet) und meldet Laptop, iPhone und iPad damit
+  an – getrennt von deinen Geräten. Alternativ im eigenen Tailnet als
+  Nutzerin einladen (Admin-Konsole → Users → Invite). In beiden Fällen gilt:
+  alle ihre Geräte mit *ihrem* Konto anmelden – Taildrop schickt nur zwischen
+  Geräten desselben Kontos.
 - **lairdrop** wie unter *Installation*. Jeder Laptop bekommt seinen eigenen
   Token; die Kurzbefehle auf ihren Geräten brauchen ihre Laptop-IP, ihren
   Token und ihren Hostnamen.
